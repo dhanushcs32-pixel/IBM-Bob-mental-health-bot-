@@ -1,0 +1,144 @@
+﻿# ============================================================
+# MindBridge — .gitignore
+# ============================================================
+
+# ── Secrets & credentials ────────────────────────────────────
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# ── Python ───────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# pytest / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+*.coveragerc
+nosetests.xml
+test-results/
+
+# mypy / pyright / ruff
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyright/
+.ruff_cache/
+
+# ── Node / Next.js ───────────────────────────────────────────
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+frontend/dist/
+frontend/build/
+frontend/.pnp
+frontend/.pnp.js
+
+# npm / yarn / pnpm
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# TypeScript build info
+*.tsbuildinfo
+frontend/next-env.d.ts
+
+# ── Database ─────────────────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+data/mha_local.db
+data/chroma_db/
+
+# ── Vector store / embeddings ────────────────────────────────
+data/chroma_db/
+*.faiss
+*.index
+*.bin
+
+# ── Logs ─────────────────────────────────────────────────────
+*.log
+logs/
+*.log.*
+uvicorn*.log
+npm-debug.log
+
+# ── OS artefacts ─────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ── IDE / editor ─────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# ── Temporary / scratch ──────────────────────────────────────
+*.tmp
+*.temp
+*.bak
+*.orig
+smoke_test.py
+*.pyc
+
+# ── Keep these tracked ───────────────────────────────────────
+# .env.example  -> always commit (documents required vars, no real values)
+# data/kb/      -> KB markdown docs are source-controlled
+# data/helplines.json -> verified registry is source-controlled
+!.env.example
+!data/kb/
+!data/helplines.json
