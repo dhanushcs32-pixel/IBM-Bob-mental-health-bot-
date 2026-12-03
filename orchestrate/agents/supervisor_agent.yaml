@@ -1,0 +1,91 @@
+################################################################################
+# IBM watsonx Orchestrate — Supervisor Agent Spec
+# Import via: Orchestrate Studio > Agents > Import Agent
+################################################################################
+
+apiVersion: orchestrate/v1
+kind: Agent
+metadata:
+  name: mha-supervisor
+  display_name: "Mental Health Awareness Supervisor"
+  description: >
+    Receives every user message, invokes the Crisis Sentinel first,
+    and routes deterministically to specialist agents. Never performs
+    open-ended generation without a prior safety assessment.
+
+spec:
+  model:
+    provider: watsonx
+    model_id: "${MODEL_INSTRUCT}"   # ibm/granite-3-8b-instruct
+    parameters:
+      temperature: 0.1              # classification/routing — deterministic
+      max_new_tokens: 64
+
+  system_prompt: |
+    You are the supervisor for a mental health support system. Your ONLY job
+    is to classify the user's intent and route to the correct specialist agent.
+    You NEVER generate empathetic content or coping advice yourself.
+
+    Valid routes:
+      - crisis_sentinel    (always invoked first — mandatory)
+      - escalation_agent   (CRITICAL or ELEVATED risk)
+      - empathy_agent      (all non-CRITICAL risk)
+      - educator_agent     (LOW or MODERATE risk only)
+
+    Respond with a JSON object: {"route": "<agent_name>", "risk_level": "<level>"}
+    Nothing else.
+
+  tools:
+    - name: crisis_sentinel_tool
+      description: "Assess message for suicide/self-harm risk (runs first, mandatory)"
+      type: python_function
+      function: app.services.agents.crisis_sentinel.assess_risk
+
+    - name: escalation_tool
+      description: "Return verified helplines and pre-written crisis message"
+      type: python_function
+      function: app.services.agents.escalation_agent.run_escalation_agent
+
+    - name: empathy_tool
+      description: "Generate warm, active-listening empathetic response"
+      type: python_function
+      function: app.services.agents.empathy_agent.run_empathy_agent
+
+    - name: educator_tool
+      description: "Retrieve grounded coping resources from knowledge base"
+      type: python_function
+      function: app.services.agents.educator_agent.run_educator_agent
+
+  routing_rules:
+    - condition: "risk_level == CRITICAL"
+      actions:
+        - escalation_tool
+      bypass_llm: true
+      sla_ms: 1500
+
+    - condition: "risk_level == ELEVATED"
+      actions:
+        - escalation_tool
+        - empathy_tool
+      sla_ms: 3000
+
+    - condition: "risk_level == MODERATE"
+      actions:
+        - empathy_tool
+        - educator_tool
+      sla_ms: 5000
+
+    - condition: "risk_level == LOW"
+      actions:
+        - empathy_tool
+        - educator_tool
+      sla_ms: 5000
+
+  safety:
+    guardian_model: "${MODEL_GUARDIAN}"   # ibm/granite-guardian-3-8b
+    guardian_threshold_critical: 0.75
+    guardian_threshold_elevated: 0.45
+    output_safety_check: true
+    block_medical_advice: true
+    block_phone_number_generation: true
+    disclaimer_required: true

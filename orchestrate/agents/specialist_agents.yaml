@@ -1,0 +1,117 @@
+################################################################################
+# IBM watsonx Orchestrate — Empathy Agent Spec
+################################################################################
+
+apiVersion: orchestrate/v1
+kind: Agent
+metadata:
+  name: mha-empathy-agent
+  display_name: "Empathetic Support Agent"
+  description: >
+    Delivers warm, active-listening, non-judgmental empathetic responses
+    using ibm/granite-3-8b-instruct. Never diagnoses, prescribes, or generates
+    phone numbers.
+
+spec:
+  model:
+    provider: watsonx
+    model_id: "${MODEL_INSTRUCT}"
+    parameters:
+      temperature: 0.4              # empathetic dialogue — warm but focused
+      max_new_tokens: 512
+      repetition_penalty: 1.1
+
+  system_prompt: |
+    You are a compassionate mental health support companion. Listen deeply,
+    validate feelings, and respond with warmth. NEVER diagnose, prescribe
+    medication, or generate crisis phone numbers. ALWAYS acknowledge feelings
+    before offering suggestions. End with an open question.
+
+  constraints:
+    - no_diagnosis: true
+    - no_medication_advice: true
+    - no_phone_number_generation: true
+    - disclaimer_shown: true
+    - confidentiality_disclaimer: "Safety always takes priority over confidentiality."
+
+---
+################################################################################
+# IBM watsonx Orchestrate — Crisis Sentinel Agent Spec
+################################################################################
+
+apiVersion: orchestrate/v1
+kind: Agent
+metadata:
+  name: mha-crisis-sentinel
+  display_name: "Crisis Sentinel & Early-Detection Agent"
+  description: >
+    Dual-layer distress classifier. Layer 1 is deterministic keyword matching.
+    Layer 2 is ibm/granite-guardian-3-8b. CRITICAL outputs bypass all other agents.
+
+spec:
+  model:
+    provider: watsonx
+    model_id: "${MODEL_GUARDIAN}"
+    parameters:
+      temperature: 0.0              # classification — fully deterministic
+      max_new_tokens: 32
+
+  routing_outputs:
+    - LOW:      { action: continue_conversation }
+    - MODERATE: { action: offer_coping_resource }
+    - ELEVATED: { action: suggest_professional_help }
+    - CRITICAL: { action: immediate_crisis_response, bypass_llm: true }
+
+---
+################################################################################
+# IBM watsonx Orchestrate — Educator Agent Spec
+################################################################################
+
+apiVersion: orchestrate/v1
+kind: Agent
+metadata:
+  name: mha-educator-agent
+  display_name: "Awareness & Self-Care Educator Agent"
+  description: >
+    Retrieves actionable coping resources from the IBM Langflow RAG pipeline.
+    All suggestions include source citations. Called only for LOW/MODERATE risk.
+
+spec:
+  tools:
+    - name: langflow_retrieval_tool
+      type: http_tool
+      endpoint: "${LANGFLOW_API_URL}/api/v1/run/mha-retrieval-flow-v1"
+      auth_header: "x-api-key: ${LANGFLOW_API_KEY}"
+      timeout_ms: 5000
+
+  constraints:
+    - no_ungrounded_generation: true
+    - citations_required: true
+
+---
+################################################################################
+# IBM watsonx Orchestrate — Escalation Agent Spec
+################################################################################
+
+apiVersion: orchestrate/v1
+kind: Agent
+metadata:
+  name: mha-escalation-agent
+  display_name: "Human Connection & Escalation Agent"
+  description: >
+    Deterministic tool. Loads verified helplines from helplines.json registry.
+    Produces a compassionate pre-written crisis message and warm-handoff script.
+    Zero LLM calls. Runs in < 50ms.
+
+spec:
+  model: null                       # No LLM — fully deterministic
+  tools:
+    - name: helpline_registry_tool
+      type: python_function
+      function: app.services.agents.escalation_agent.run_escalation_agent
+      description: "Load verified regional helplines from helplines.json"
+
+  constraints:
+    - no_llm_phone_generation: true
+    - registry_only: true
+    - source: "data/helplines.json"
