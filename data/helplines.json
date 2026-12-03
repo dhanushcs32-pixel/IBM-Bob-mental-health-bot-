@@ -1,0 +1,89 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "last_verified": "2024-12-01",
+    "note": "Phone numbers sourced from official government and verified NGO websites. The LLM MUST fetch from this file — NEVER generate numbers from memory."
+  },
+  "helplines": [
+    {
+      "name": "iCall — TISS",
+      "region_code": "IN",
+      "phone": "9152987821",
+      "sms_number": null,
+      "chat_url": "https://icallhelpline.org",
+      "available": "Mon–Sat 8am–10pm IST",
+      "language": ["en", "hi"],
+      "notes": "Psychosocial helpline run by Tata Institute of Social Sciences"
+    },
+    {
+      "name": "Tele-MANAS (Ministry of Health, India)",
+      "region_code": "IN",
+      "phone": "14416",
+      "sms_number": null,
+      "chat_url": null,
+      "available": "24/7",
+      "language": ["en", "hi", "regional"],
+      "notes": "National Mental Health Helpline — Government of India"
+    },
+    {
+      "name": "Vandrevala Foundation",
+      "region_code": "IN",
+      "phone": "1860-2662-345",
+      "sms_number": null,
+      "chat_url": "https://www.vandrevalafoundation.com",
+      "available": "24/7",
+      "language": ["en", "hi"],
+      "notes": null
+    },
+    {
+      "name": "988 Suicide & Crisis Lifeline",
+      "region_code": "US",
+      "phone": "988",
+      "sms_number": "988",
+      "chat_url": "https://988lifeline.org/chat",
+      "available": "24/7",
+      "language": ["en", "es"],
+      "notes": "Call or text 988"
+    },
+    {
+      "name": "Crisis Text Line",
+      "region_code": "US",
+      "phone": null,
+      "sms_number": "Text HOME to 741741",
+      "chat_url": "https://www.crisistextline.org",
+      "available": "24/7",
+      "language": ["en"],
+      "notes": null
+    },
+    {
+      "name": "Samaritans UK",
+      "region_code": "GB",
+      "phone": "116 123",
+      "sms_number": null,
+      "chat_url": "https://www.samaritans.org",
+      "available": "24/7",
+      "language": ["en"],
+      "notes": "Free to call from any phone in UK and Ireland"
+    },
+    {
+      "name": "Befrienders Worldwide (International Fallback)",
+      "region_code": "INTL",
+      "phone": null,
+      "sms_number": null,
+      "chat_url": "https://www.befrienders.org",
+      "available": "Varies by country",
+      "language": ["en", "multi"],
+      "notes": "Find your local crisis centre via the website"
+    },
+    {
+      "name": "Vandrevala Foundation (AU)",
+      "region_code": "AU",
+      "phone": "1300 22 4636",
+      "sms_number": null,
+      "chat_url": "https://www.beyondblue.org.au/get-support/talk-to-a-counsellor",
+      "available": "24/7",
+      "language": ["en"],
+      "notes": "Beyond Blue Support Service"
+    }
+  ]
+}
