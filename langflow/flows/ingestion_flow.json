@@ -1,0 +1,72 @@
+{
+  "id": "mha-ingestion-flow-v1",
+  "name": "MHA Ingestion Flow",
+  "description": "Mental Health KB ingestion: Document Loader → Semantic Chunker → IBM Slate Embeddings → ChromaDB",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "id": "doc_loader",
+      "type": "DirectoryLoader",
+      "display_name": "KB Document Loader",
+      "template": {
+        "path": {"value": "data/kb", "type": "str"},
+        "glob": {"value": "**/*.md", "type": "str"},
+        "metadata_extractor": {"value": "yaml_front_matter", "type": "str"}
+      },
+      "outputs": ["documents"]
+    },
+    {
+      "id": "semantic_chunker",
+      "type": "RecursiveCharacterTextSplitter",
+      "display_name": "Semantic Chunker (400 tok / 60 overlap)",
+      "template": {
+        "chunk_size": {"value": 1600, "type": "int", "note": "≈400 tokens at 4 chars/token"},
+        "chunk_overlap": {"value": 240, "type": "int", "note": "≈60 tokens"},
+        "separators": {"value": ["\n\n", "\n", ". ", " ", ""], "type": "list"},
+        "metadata_fields": {
+          "value": ["topic", "risk_tier", "source", "tags"],
+          "type": "list",
+          "note": "Inherited from YAML front-matter by doc_loader"
+        }
+      },
+      "inputs": ["documents"],
+      "outputs": ["chunks"]
+    },
+    {
+      "id": "ibm_slate_embedder",
+      "type": "IBMWatsonxEmbeddings",
+      "display_name": "IBM Slate Embeddings",
+      "template": {
+        "model_id": {"value": "${MODEL_EMBEDDING}", "type": "env_ref", "env_var": "MODEL_EMBEDDING"},
+        "watsonx_api_key": {"value": "${WATSONX_API_KEY}", "type": "env_ref", "env_var": "WATSONX_API_KEY"},
+        "watsonx_project_id": {"value": "${WATSONX_PROJECT_ID}", "type": "env_ref", "env_var": "WATSONX_PROJECT_ID"},
+        "watsonx_url": {"value": "${WATSONX_URL}", "type": "env_ref", "env_var": "WATSONX_URL"},
+        "batch_size": {"value": 32, "type": "int"}
+      },
+      "inputs": ["chunks"],
+      "outputs": ["embedded_chunks"]
+    },
+    {
+      "id": "chroma_upsert",
+      "type": "ChromaDB",
+      "display_name": "ChromaDB Vector Store",
+      "template": {
+        "collection_name": {"value": "${CHROMA_COLLECTION}", "type": "env_ref", "env_var": "CHROMA_COLLECTION"},
+        "persist_directory": {"value": "${CHROMA_PERSIST_DIR}", "type": "env_ref", "env_var": "CHROMA_PERSIST_DIR"},
+        "distance_metric": {"value": "cosine", "type": "str"},
+        "metadata_fields_to_index": {
+          "value": ["topic", "risk_tier", "source"],
+          "type": "list"
+        }
+      },
+      "inputs": ["embedded_chunks"],
+      "outputs": ["ingestion_summary"]
+    }
+  ],
+  "edges": [
+    {"source": "doc_loader", "target": "semantic_chunker", "source_port": "documents", "target_port": "documents"},
+    {"source": "semantic_chunker", "target": "ibm_slate_embedder", "source_port": "chunks", "target_port": "chunks"},
+    {"source": "ibm_slate_embedder", "target": "chroma_upsert", "source_port": "embedded_chunks", "target_port": "embedded_chunks"}
+  ],
+  "integration_note": "Import this flow into IBM Langflow via File > Import Flow. All credentials are read from environment variables — never hardcoded."
+}

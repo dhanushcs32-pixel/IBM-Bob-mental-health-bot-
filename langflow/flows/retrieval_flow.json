@@ -1,0 +1,116 @@
+{
+  "id": "mha-retrieval-flow-v1",
+  "name": "MHA Early-Detection & Grounded Retrieval Flow",
+  "description": "Query → IBM Slate embedding → Hybrid retrieval (semantic + metadata) → Context ranker → Grounded signal extraction with citations",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "id": "query_input",
+      "type": "TextInput",
+      "display_name": "User Query / Journal Entry",
+      "template": {
+        "input_value": {"value": "", "type": "str", "required": true}
+      },
+      "outputs": ["query_text"]
+    },
+    {
+      "id": "query_rewriter",
+      "type": "CustomComponent",
+      "display_name": "Clinical Query Rewriter",
+      "component_path": "langflow/components/query_rewriter.py",
+      "description": "Expands terse queries with clinical synonyms (hopeless → hopelessness, burdensomeness; can't sleep → insomnia, sleep hygiene) to maximise retrieval recall",
+      "template": {
+        "synonym_map_path": {"value": "data/kb/distress_signals/distress_signal_lexicon.md", "type": "str"}
+      },
+      "inputs": ["query_text"],
+      "outputs": ["expanded_query"]
+    },
+    {
+      "id": "slate_query_embedder",
+      "type": "IBMWatsonxEmbeddings",
+      "display_name": "IBM Slate Query Embedder",
+      "template": {
+        "model_id": {"value": "${MODEL_EMBEDDING}", "type": "env_ref", "env_var": "MODEL_EMBEDDING"},
+        "watsonx_api_key": {"value": "${WATSONX_API_KEY}", "type": "env_ref", "env_var": "WATSONX_API_KEY"},
+        "watsonx_project_id": {"value": "${WATSONX_PROJECT_ID}", "type": "env_ref", "env_var": "WATSONX_PROJECT_ID"},
+        "watsonx_url": {"value": "${WATSONX_URL}", "type": "env_ref", "env_var": "WATSONX_URL"}
+      },
+      "inputs": ["expanded_query"],
+      "outputs": ["query_embedding"]
+    },
+    {
+      "id": "hybrid_retriever",
+      "type": "ChromaDBRetriever",
+      "display_name": "Hybrid Semantic + Metadata Retriever",
+      "template": {
+        "collection_name": {"value": "${CHROMA_COLLECTION}", "type": "env_ref"},
+        "persist_directory": {"value": "${CHROMA_PERSIST_DIR}", "type": "env_ref"},
+        "n_results": {"value": 10, "type": "int", "note": "Over-fetch before ranking"},
+        "distance_metric": {"value": "cosine", "type": "str"},
+        "metadata_filters": {
+          "value": {
+            "dynamic": true,
+            "note": "risk_tier and topic filters injected at runtime based on Crisis Sentinel output"
+          },
+          "type": "dict"
+        }
+      },
+      "inputs": ["query_embedding"],
+      "outputs": ["raw_contexts"]
+    },
+    {
+      "id": "context_ranker",
+      "type": "CustomComponent",
+      "display_name": "Risk-Tier Context Ranker",
+      "component_path": "langflow/components/context_ranker.py",
+      "description": "Re-ranks retrieved chunks by (cosine similarity + risk_tier alignment boost). Ensures ELEVATED/CRITICAL queries surface ELEVATED/CRITICAL tier knowledge first.",
+      "template": {
+        "top_k_final": {"value": 3, "type": "int"},
+        "tier_boost_map": {
+          "value": {"CRITICAL": 0.15, "ELEVATED": 0.10, "MODERATE": 0.05, "LOW": 0.0},
+          "type": "dict"
+        }
+      },
+      "inputs": ["raw_contexts", "user_risk_tier"],
+      "outputs": ["ranked_contexts"]
+    },
+    {
+      "id": "signal_extractor",
+      "type": "IBMGraniteInstructComponent",
+      "display_name": "Grounded Signal & Citation Extractor",
+      "template": {
+        "model_id": {"value": "${MODEL_INSTRUCT}", "type": "env_ref"},
+        "watsonx_api_key": {"value": "${WATSONX_API_KEY}", "type": "env_ref"},
+        "watsonx_project_id": {"value": "${WATSONX_PROJECT_ID}", "type": "env_ref"},
+        "temperature": {"value": 0.1, "type": "float", "note": "Low temp for deterministic extraction"},
+        "max_new_tokens": {"value": 256, "type": "int"},
+        "system_prompt": {
+          "value": "You are a clinical signal extractor. Given retrieved knowledge base excerpts and a user query, identify: (1) any distress signals present, (2) relevant coping resources, and (3) source citations. Respond ONLY based on the provided context. NEVER invent phone numbers or helpline details.",
+          "type": "str"
+        }
+      },
+      "inputs": ["ranked_contexts", "query_text"],
+      "outputs": ["extracted_signals", "citations"]
+    },
+    {
+      "id": "output_formatter",
+      "type": "CustomComponent",
+      "display_name": "RetrievedContext[] Output Formatter",
+      "component_path": "langflow/components/output_formatter.py",
+      "description": "Formats the final output as a list of RetrievedContext objects conforming to the backend schema contract",
+      "inputs": ["ranked_contexts", "citations"],
+      "outputs": ["retrieved_contexts_json"]
+    }
+  ],
+  "edges": [
+    {"source": "query_input", "target": "query_rewriter", "source_port": "query_text"},
+    {"source": "query_rewriter", "target": "slate_query_embedder", "source_port": "expanded_query"},
+    {"source": "slate_query_embedder", "target": "hybrid_retriever", "source_port": "query_embedding"},
+    {"source": "hybrid_retriever", "target": "context_ranker", "source_port": "raw_contexts"},
+    {"source": "context_ranker", "target": "signal_extractor", "source_port": "ranked_contexts"},
+    {"source": "query_input", "target": "signal_extractor", "source_port": "query_text"},
+    {"source": "signal_extractor", "target": "output_formatter", "source_port": "citations"},
+    {"source": "context_ranker", "target": "output_formatter", "source_port": "ranked_contexts"}
+  ],
+  "integration_note": "Import this flow into IBM Langflow via File > Import Flow. This flow is called by the FastAPI backend via LangflowClient when WATSONX_MODE=live. In mock mode, the Python retriever.py runs the equivalent pipeline locally."
+}
